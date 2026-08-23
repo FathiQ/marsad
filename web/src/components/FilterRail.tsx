@@ -185,7 +185,6 @@ export function FilterRail({
         aria-pressed={on}
         className={cn(
           'flex w-full items-center gap-2.5 border-b border-line px-2.5 py-1.5 text-left transition-colors last:border-b-0',
-          'outline-none focus-visible:ring-2 focus-visible:ring-accent/70 -outline-offset-2',
           on ? 'bg-accent/12 shadow-[inset_2px_0_0_var(--accent)]' : 'hover:bg-elevated',
         )}
       >
@@ -240,7 +239,6 @@ export function FilterRail({
                 aria-label={`${ns.name}, ${ns.unprotected} of ${ns.workloads} unprotected`}
                 className={cn(
                   'flex size-10 shrink-0 flex-col items-center justify-center rounded-lg transition-colors',
-                  'outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
                   on ? 'bg-accent/15' : 'hover:bg-elevated',
                 )}
               >
@@ -357,8 +355,7 @@ export function FilterRail({
             aria-expanded={filtersOpen}
             className={cn(
               'flex w-full items-center gap-2 px-2.5 py-2 text-left transition-colors hover:bg-elevated',
-              'outline-none focus-visible:ring-2 focus-visible:ring-accent/70 -outline-offset-2',
-            )}
+                )}
           >
             <SlidersHorizontal className="size-3.5 text-text-dim" />
             <span className="flex-1 text-[12.5px] text-text-body">Filters</span>

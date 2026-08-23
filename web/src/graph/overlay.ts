@@ -49,6 +49,24 @@ const MAX_W = 268
 const GLYPH = 15
 const RADIUS = 10
 
+/**
+ * The dash pattern for an edge kind.
+ *
+ * Shape, not only colour: the three kinds mean genuinely different things —
+ * a rule permits this, nothing forbids it, we cannot tell — and a reader who
+ * cannot separate the hues has no other way to tell them apart.
+ */
+export function dashFor(kind: GraphEdge['kind'], scale = 1): number[] {
+  switch (kind) {
+    case 'approximate':
+      return [7 * scale, 4 * scale]
+    case 'default':
+      return [1.5 * scale, 3.5 * scale]
+    default:
+      return []
+  }
+}
+
 /** Shown where the replica count would be, on a workload no policy selects. */
 const NO_POLICY_LABEL = 'no policy'
 
@@ -521,6 +539,13 @@ export class OverlayRenderer {
     this.groupsVisible = on
   }
 
+  /** Where a card is on screen, for chrome that has to outline it rather than
+   * sit in the middle of its label. */
+  rectFor(id: string): { x: number; y: number; w: number; h: number } | null {
+    const rect = this.rects.find((r) => r.id === id)
+    return rect ? { x: rect.x, y: rect.y, w: rect.w, h: rect.h } : null
+  }
+
   /** Cards are rectangles; a renderer that assumes circles cannot hit-test them. */
   hitTest(x: number, y: number): string | null {
     for (let i = this.rects.length - 1; i >= 0; i--) {
@@ -953,7 +978,14 @@ export class OverlayRenderer {
       ctx.globalAlpha = dimmed ? 0.12 : edge.kind === 'default' ? 0.5 : 0.9
       ctx.strokeStyle = colour
       ctx.lineWidth = (edge.kind === 'default' ? 1 : 1.8) * Math.max(scale, 0.5)
-      if (edge.kind === 'default') ctx.setLineDash([5 * scale, 4 * scale])
+      // Three kinds, three dash patterns, so hue is never the only thing
+      // carrying the meaning. Roughly one in twelve men cannot separate the
+      // green from the amber, and neither can a printout.
+      //
+      //   allowed      solid   — a rule says yes
+      //   approximate  dashed  — we cannot tell from configuration
+      //   default      dotted  — nothing said no
+      ctx.setLineDash(dashFor(edge.kind, scale))
 
       const headroom = (edge.kind === 'default' ? 4 : 5.5) * Math.max(scale, 0.6)
       const tx = end.x - c2.x

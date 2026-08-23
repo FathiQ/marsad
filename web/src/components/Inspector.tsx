@@ -132,7 +132,7 @@ function RuleCard({
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5',
                 'font-mono text-[11px] text-accent transition-colors hover:bg-accent/20',
-                'outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
+                
               )}
               // An explicit name, not the bare text: "api-ingress" alone tells a
               // screen reader nothing about what activating it does, and the

@@ -346,6 +346,29 @@
   }
 }
 
+@layer base {
+  /*
+   * One focus ring, everywhere, drawn outside the element.
+   *
+   * `outline` with an offset does not participate in layout, so focusing
+   * something never moves it or its neighbours. A ring built from a border
+   * swap, or from box-shadow on an element that clips, reflows the row by a
+   * pixel — which across a list reads as the page twitching as you tab through
+   * it. This was previously three different treatments across the components
+   * that had one at all, and none on the raw buttons in the rail.
+   */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: inherit;
+  }
+
+  /* A mouse press should not leave a ring behind it. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+
 @keyframes marsad-pulse {
   0%,
   100% {
