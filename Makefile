@@ -198,6 +198,15 @@ web-lint:
 e2e:
 	$(COMPOSE) run --rm e2e sh -c 'npm run build && npm run e2e'
 
+## screenshots: regenerate the README's screenshots from the example cluster
+#
+# The pictures in the docs are reproducible from a command rather than
+# remembered as a ritual, and they render what `kubectl apply -f examples/`
+# actually produces — so a reader recognises what they are looking at.
+.PHONY: screenshots
+screenshots:
+	$(COMPOSE) run --rm e2e sh -c 'npm run build && npm run screenshots'
+
 ## web-dev: Vite dev server on :5173, proxying /api to the backend on :8080
 .PHONY: web-dev
 web-dev:
