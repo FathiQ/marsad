@@ -1621,3 +1621,74 @@ test('a collapsed system namespace can be opened again', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Collapse again' })).toBeVisible()
   await expect.poll(() => asked.some((u) => u.includes('expand=kube-system'))).toBe(true)
 })
+
+/* -------------------------------------------------------------- responsive */
+
+test.describe('on a phone-width screen', () => {
+  test.use({ viewport: { width: 390, height: 780 } })
+
+  test('the graph is replaced by a list, worst first', async ({ page }) => {
+    // A node-link diagram at this width is not a small diagram, it is an
+    // unreadable one. Shrinking it would be pretending otherwise.
+    await expect(page.locator('main canvas')).toHaveCount(0)
+
+    // Everything a list can carry: namespace, posture, what it accepts.
+    await expect(page.getByRole('button', { name: /legacy/ })).toBeVisible()
+    await expect(page.getByText('unprotected').first()).toBeVisible()
+
+    // The namespace holding a finding comes before the one that does not.
+    const headings = await page.locator('main h2').allInnerTexts()
+    expect(headings.length).toBeGreaterThan(0)
+    expect(headings[0]?.toLowerCase()).toContain('unprotected')
+  })
+
+  test('the level switch says why it is off, rather than doing nothing', async ({ page }) => {
+    // A control that silently does nothing teaches people the tool is broken.
+    // Said with the list, which is where somebody asks where the graph went.
+    await expect(page.getByText('Graph needs 700px or more.')).toBeVisible()
+    await expect(page.getByText(/Nothing is hidden here/)).toBeVisible()
+  })
+
+  test('tapping a row opens the inspector as a full-height sheet', async ({ page }) => {
+    await page.getByRole('button', { name: /legacy/ }).first().click()
+
+    const inspector = page.getByRole('dialog', { name: 'Details' })
+    await expect(inspector).toBeVisible()
+
+    // A sheet, not a 64vw drawer with 130px of list behind it.
+    const box = await inspector.boundingBox()
+    const size = page.viewportSize()!
+    expect(box!.width).toBeGreaterThan(size.width * 0.9)
+  })
+
+  test('the palette takes the whole screen', async ({ page }) => {
+    // A palette is a keyboard surface. One floating in the middle of a small
+    // screen with a virtual keyboard under it has nowhere to show results.
+    await page.locator('body').press('/')
+    const dialog = page.getByRole('dialog', { name: 'Search the cluster' })
+    const box = await dialog.boundingBox()
+    const size = page.viewportSize()!
+    expect(box!.width).toBeGreaterThan(size.width * 0.95)
+  })
+})
+
+test.describe('on a cramped screen', () => {
+  test.use({ viewport: { width: 900, height: 800 } })
+
+  test('the rail becomes an icon strip that still shows where the findings are', async ({
+    page,
+  }) => {
+    const rail = page.getByRole('complementary', { name: 'Namespaces' })
+    await expect(rail).toBeVisible()
+
+    const box = await rail.boundingBox()
+    expect(box!.width).toBeLessThan(80)
+
+    // Reduced, not gutted: the count that matters survives, and it is still
+    // named for a screen reader.
+    await expect(rail.getByRole('button', { name: /prod.*unprotected/ })).toBeVisible()
+
+    // And the graph is still a graph at this width.
+    await expect(page.locator('main canvas').first()).toBeVisible()
+  })
+})

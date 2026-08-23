@@ -624,8 +624,12 @@ export function SimulatePanel({ open, onOpenChange, prefill }: Props) {
             setCloseLists((n) => n + 1)
           }}
           className={cn(
-            'fixed top-1/2 left-1/2 z-50 flex w-[min(42rem,94vw)] -translate-x-1/2 -translate-y-1/2',
-            'max-h-[88vh] flex-col rounded-xl border border-line bg-elevated shadow-2xl outline-none',
+            'fixed top-0 right-0 bottom-0 left-0 z-50 flex w-full',
+            'sm:top-1/2 sm:right-auto sm:bottom-auto sm:left-1/2 sm:w-[min(42rem,94vw)] sm:-translate-x-1/2 sm:-translate-y-1/2',
+            'flex-col border border-line bg-elevated shadow-2xl outline-none',
+            // Full-screen where a centred dialog would be a postage stamp
+            // with its own scrollbar inside another scrollbar.
+            'max-h-none rounded-none sm:max-h-[88vh] sm:rounded-xl',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
           )}
         >

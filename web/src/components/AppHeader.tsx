@@ -78,8 +78,12 @@ function PostureChip({
         ) : (
           <>
             <span className="num text-[13px] font-semibold text-danger">{unprotected}</span>
-            <span className="text-[12px] text-danger">
-              unprotected of <span className="num">{workloads}</span> workloads
+            <span className="text-[12px] whitespace-nowrap text-danger">
+              unprotected
+              <span className="hidden cramped:inline">
+                {' '}
+                of <span className="num">{workloads}</span> workloads
+              </span>
             </span>
           </>
         )}
@@ -224,7 +228,7 @@ export function AppHeader({
           splash — by the time this bar is on screen, nobody needs telling what
           they opened. */}
       {meta && (
-        <span className="hidden text-[11.5px] text-text-dim md:block">
+        <span className="hidden text-[11.5px] whitespace-nowrap text-text-dim cramped:block">
           <span className="num">{meta.counts.namespaces}</span> namespaces
           <span className="px-1.5 opacity-50">·</span>
           <span className="num">{meta.counts.policies}</span> policies
@@ -244,7 +248,7 @@ export function AppHeader({
         className="gap-2 pr-1.5 pl-2.5 text-muted"
       >
         <Search className="size-3.5" />
-        <span className="hidden text-[12.5px] sm:inline">Search or simulate</span>
+        <span className="hidden text-[12.5px] cramped:inline">Search or simulate</span>
         <Kbd className="ml-1">⌘K</Kbd>
       </Button>
 
