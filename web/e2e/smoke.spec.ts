@@ -1028,112 +1028,24 @@ test('an approximate verdict is allowed, and says what is approximate', async ({
   await expect(dialog.getByText(/one leans on a rule whose reach depends on DNS/)).toBeVisible()
 })
 
-/** Where an edge of this colour is painted, as canvas-relative fractions. */
-async function edgePixels(page: Page, rgb: [number, number, number]) {
-  return await page.evaluate(
-    ({ rgb }) => {
-      const c = document.querySelector<HTMLCanvasElement>('canvas.pointer-events-none')
-      if (!c) return []
-      const copy = document.createElement('canvas')
-      copy.width = c.width
-      copy.height = c.height
-      const ctx = copy.getContext('2d')
-      if (!ctx) return []
-      ctx.drawImage(c, 0, 0)
-      const d = ctx.getImageData(0, 0, copy.width, copy.height).data
-
-      const hits: { x: number; y: number }[] = []
-      for (let y = 0; y < copy.height; y += 2) {
-        for (let x = 0; x < copy.width; x += 2) {
-          const i = (y * copy.width + x) * 4
-          if (d[i + 3]! < 150) continue
-          if (
-            Math.abs(d[i]! - rgb[0]) < 30 &&
-            Math.abs(d[i + 1]! - rgb[1]) < 30 &&
-            Math.abs(d[i + 2]! - rgb[2]) < 30
-          ) {
-            hits.push({ x: x / copy.width, y: y / copy.height })
-          }
-        }
-      }
-
-      // Spread across the painted span rather than clustered anywhere in
-      // particular. The access-point markers on a card are drawn in the same
-      // colour as the edge that produced them, so not every matching pixel is
-      // edge — and where the edge falls depends on a layout no test should
-      // assume.
-      hits.sort((a, b) => a.x - b.x || a.y - b.y)
-      const wanted = 24
-      const step = Math.max(1, Math.floor(hits.length / wanted))
-      const spread: { x: number; y: number }[] = []
-      for (let i = 0; i < hits.length && spread.length < wanted; i += step) {
-        spread.push(hits[i]!)
-      }
-      return spread
-    },
-    { rgb },
-  )
-}
-
 /**
- * Clicks the edge, found by the colour it is painted in.
+ * Selects an edge with the keyboard.
  *
- * The graph is a canvas, so there is no element to target and no coordinate a
- * test should hardcode — dagre decides the layout, and an edge terminates on a
- * port row rather than a card's centre.
- *
- * Re-probed before every attempt, because the camera animates into its fit over
- * a few hundred milliseconds after the overlay stops changing: coordinates read
- * once and clicked later land where the edge *was*. That is what made the first
- * version of this pass and fail on alternate runs with nothing changed between
- * them.
+ * This used to hunt for the edge by the colour it was painted in, sampling
+ * pixels and clicking candidates until a popover opened — because an edge had
+ * no identity that was not a coordinate. It has one now, so the test can simply
+ * ask for it. The probe it replaces was the most fragile thing in this file:
+ * it broke when a namespace container turned out to be drawn in the same green
+ * as an allowed edge, and again when the camera animated between reading a
+ * coordinate and clicking it.
  */
-async function clickAnEdge(page: Page, rgb: [number, number, number] = [0x38, 0xd0, 0x80]) {
-  /*
-   * Namespace containers are drawn in the namespace's own palette hue, and the
-   * palette assigns by position in the sorted list — which makes `prod` green,
-   * the same green as an allowed edge. The container is far larger than the
-   * line, so most matching pixels were its border, and whether any of the
-   * sampled candidates landed on the actual edge came down to luck. Turning the
-   * containers off leaves the edge as very nearly the only green thing on the
-   * canvas.
-   */
-  await page.getByRole('button', { name: 'Filters' }).click()
-  await page.getByText('Group by namespace').click()
-  await page.getByRole('button', { name: 'Filters' }).click()
-  await expect(page.getByRole('button', { name: 'Filters' })).toBeVisible()
-
-  const box = await page.locator('main canvas').first().boundingBox()
-  expect(box).not.toBeNull()
-
-  const popover = page.getByRole('dialog', { name: 'Connection' })
-  const inspector = page.getByRole('dialog', { name: 'Details' })
-
-  const tried = new Set<string>()
-  for (let attempt = 0; attempt < 24; attempt++) {
-    const points = await edgePixels(page, rgb)
-    expect(points.length, 'the edge was never painted').toBeGreaterThan(0)
-
-    const point = points.find((p) => !tried.has(`${p.x},${p.y}`)) ?? points[0]!
-    tried.add(`${point.x},${point.y}`)
-
-    await page.mouse.click(box!.x + box!.width * point.x, box!.y + box!.height * point.y)
-    if (await popover.isVisible()) return
-
-    /*
-     * A miss that lands on a card opens the inspector, and the inspector is a
-     * 34rem panel over the right-hand side of the stage. Every later click then
-     * lands on *it* rather than on the canvas, so the loop keeps going and
-     * never reaches the edge again — which is why this failed having "tried"
-     * two dozen candidates, and why it failed identically on retry rather than
-     * flaking. Clearing the selection puts the canvas back.
-     */
-    if (await inspector.isVisible()) {
-      await page.locator('body').press('Escape')
-      await expect(inspector).toBeHidden()
-    }
-  }
-  throw new Error('clicked every candidate on the edge and no popover opened')
+async function selectAnEdge(page: Page) {
+  const graph = page.getByRole('application', { name: /Cluster graph/ })
+  await graph.focus()
+  await graph.press('e')
+  await expect(graph).toHaveAttribute('aria-activedescendant', /graph-edge-/)
+  await graph.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Connection' })).toBeVisible()
 }
 
 const twoNodeGraph = (via: string[]) => ({
@@ -1187,8 +1099,7 @@ test('clicking an edge shows the rule behind it, where the edge is', async ({ pa
   )
   await page.setViewportSize({ width: 1400, height: 900 })
   await page.goto('/')
-  await settled(page)
-  await clickAnEdge(page)
+  await selectAnEdge(page)
 
   const popover = page.getByRole('dialog', { name: 'Connection' })
   await expect(popover.getByText('allowed by a rule')).toBeVisible()
@@ -1202,22 +1113,6 @@ test('clicking an edge shows the rule behind it, where the edge is', async ({ pa
 
   await expect(popover.getByRole('button', { name: /Copy YAML/ })).toBeVisible()
 })
-
-/*
- * Not tested here: selecting an edge dims the others.
- *
- * It is implemented — drawEdges takes its dim state from the selection as well
- * as from hover — but there is no honest assertion available from outside the
- * canvas. The access-point row a card draws for an incoming edge uses that
- * edge's own colour, and cards are not dimmed by selection, so counting pixels
- * of a colour measures the card as much as the line. Every threshold that made
- * the test pass was one that would also have passed with the dimming removed.
- *
- * A real assertion needs a way to address an edge that is not a pixel probe.
- * The keyboard path that gives edges a selectable identity is the one that will
- * make this testable, and the same gap is why an edge cannot be reached without
- * a mouse today.
- */
 
 test('an edge admitting the whole internet says so', async ({ page }) => {
   // Canvas plus an animating camera: the same timing-sensitive class as the
@@ -1235,8 +1130,7 @@ test('an edge admitting the whole internet says so', async ({ page }) => {
   )
   await page.setViewportSize({ width: 1400, height: 900 })
   await page.goto('/')
-  await settled(page)
-  await clickAnEdge(page)
+  await selectAnEdge(page)
 
   await expect(
     page.getByRole('dialog', { name: 'Connection' }).getByText(/accepts from every address/),
@@ -1691,4 +1585,181 @@ test.describe('on a cramped screen', () => {
     // And the graph is still a graph at this width.
     await expect(page.locator('main canvas').first()).toBeVisible()
   })
+})
+
+/* ---------------------------------------------------------- accessibility */
+
+test('the graph is reachable, and describes itself', async ({ page }) => {
+  // A canvas is a rectangle with no contents as far as the accessibility tree
+  // is concerned, so every workload, posture and rule in the picture was simply
+  // absent to anyone not reading it with their eyes.
+  const graph = page.getByRole('application', { name: /Cluster graph/ })
+  await expect(graph).toBeVisible()
+
+  // The graph's actual content, in sentences.
+  await expect(page.getByText(/api, Deployment in prod/)).toBeAttached()
+  await expect(page.getByText(/no policy selects it/).first()).toBeAttached()
+  await expect(page.getByText(/accepts 8080\/TCP from web/)).toBeAttached()
+})
+
+test('one tab stop for the graph, not one per workload', async ({ page }) => {
+  // Tab must not walk 214 workloads. It enters the graph, the arrows move
+  // inside it, and Escape leaves — the bargain a listbox makes.
+  const graph = page.getByRole('application', { name: /Cluster graph/ })
+  await graph.focus()
+  await expect(graph).toBeFocused()
+
+  // Focus lands on a node without a tab stop of its own.
+  await expect(graph).toHaveAttribute('aria-activedescendant', /graph-node-/)
+
+  await graph.press('ArrowRight')
+  await expect(graph).toBeFocused()
+})
+
+test('the keyboard can open a workload, and reach an edge', async ({ page }) => {
+  const graph = page.getByRole('application', { name: /Cluster graph/ })
+  await graph.focus()
+
+  // E steps onto the edges leaving the active node — the thing that was
+  // reachable by mouse only, which is also why edges were untestable.
+  await graph.press('e')
+  await expect(graph).toHaveAttribute('aria-activedescendant', /graph-edge-/)
+
+  await graph.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Connection' })).toBeVisible()
+})
+
+test('the shortcut list exists somewhere a person would look', async ({ page }) => {
+  // Every one of these already worked; none was written down.
+  await page.locator('body').press('?')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Keyboard shortcuts')).toBeVisible()
+  await expect(dialog.getByText('step onto the edges leaving it')).toBeVisible()
+  await expect(dialog.getByText('only unprotected')).toBeVisible()
+})
+
+test('the level and posture keys work without a pointer', async ({ page }) => {
+  await page.locator('body').press('w')
+  await expect(page.getByRole('radio', { name: 'Workload' })).toHaveAttribute('data-state', 'on')
+
+  await page.locator('body').press('n')
+  await expect(page.getByRole('radio', { name: 'Namespace' })).toHaveAttribute('data-state', 'on')
+
+  await page.locator('body').press('u')
+  await expect(page.getByText(/Filters are hiding part of this/)).toBeVisible()
+})
+
+test('a skip link comes first and is visible once focused', async ({ page }) => {
+  // The point of it is to skip everything before the graph, so it cannot be
+  // after the graph — and it has to appear when it has focus or it is a link
+  // nobody can see themselves using.
+  await page.locator('body').press('Tab')
+  const skip = page.getByRole('link', { name: 'Skip to the graph' })
+  await expect(skip).toBeFocused()
+
+  const box = await skip.boundingBox()
+  expect(box!.width).toBeGreaterThan(40)
+  expect(box!.height).toBeGreaterThan(10)
+})
+
+test('one focus ring, drawn outside, and nothing reflows', async ({ page }) => {
+  // A ring built from a border swap moves the row by a pixel, which across a
+  // list reads as the page twitching as you tab through it.
+  const button = page.getByRole('button', { name: 'Filters' })
+  const before = await button.boundingBox()
+  await button.focus()
+  const after = await button.boundingBox()
+
+  expect(after!.width).toBeCloseTo(before!.width, 1)
+  expect(after!.x).toBeCloseTo(before!.x, 1)
+
+  const style = await button.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return { width: s.outlineWidth, offset: s.outlineOffset, colour: s.outlineColor }
+  })
+  expect(style.width).toBe('2px')
+  expect(style.offset).toBe('2px')
+})
+
+test('selecting an edge pushes the others back', async ({ page }) => {
+  // Owed since phase five, when there was no way to name an edge except by
+  // guessing at a pixel — so every threshold that made this pass would also
+  // have passed with the dimming removed. Selection is exact now.
+  const twoEdges = {
+    level: 'workload',
+    nodes: [
+      {
+        id: 'wl:prod/Deployment/web',
+        kind: 'workload',
+        label: 'web',
+        namespace: 'prod',
+        workloadKind: 'Deployment',
+        replicas: 1,
+        isolation: { ingress: true, egress: true },
+      },
+      {
+        id: 'wl:prod/Deployment/db',
+        kind: 'workload',
+        label: 'db',
+        namespace: 'prod',
+        workloadKind: 'Deployment',
+        replicas: 1,
+        isolation: { ingress: true, egress: true },
+      },
+      { id: 'domain:s3', kind: 'domain', label: '*.s3.amazonaws.com' },
+    ],
+    edges: [
+      {
+        id: 'e1',
+        source: 'wl:prod/Deployment/web',
+        target: 'wl:prod/Deployment/db',
+        kind: 'allowed',
+        ports: ['5432/TCP'],
+        via: ['networking.k8s.io/NetworkPolicy/prod/api-ingress#ingress[0]'],
+      },
+      {
+        id: 'e2',
+        source: 'wl:prod/Deployment/db',
+        target: 'domain:s3',
+        kind: 'approximate',
+        ports: ['443/TCP'],
+        via: ['networking.k8s.aws/ApplicationNetworkPolicy/prod/aws#egress[0]'],
+      },
+    ],
+  }
+
+  await page.route('**/api/graph*', (r) => r.fulfill({ json: { revision: 3, graph: twoEdges } }))
+  await page.setViewportSize({ width: 1500, height: 900 })
+  await page.goto('/')
+
+  // Motion off: the flow dots repaint constantly, and a measurement taken
+  // between two frames of an animation measures the animation.
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByText('Animate permitted paths').click()
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await settled(page)
+
+  // Fully opaque pixels only. A dimmed edge is drawn at 0.12 alpha, so it falls
+  // out of this count while the cards — which selection does not dim — stay in.
+  const opaque = () =>
+    page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>('canvas.pointer-events-none')!
+      const copy = document.createElement('canvas')
+      copy.width = c.width
+      copy.height = c.height
+      const ctx = copy.getContext('2d')!
+      ctx.drawImage(c, 0, 0)
+      const d = ctx.getImageData(0, 0, copy.width, copy.height).data
+      let n = 0
+      for (let i = 3; i < d.length; i += 4) if (d[i]! > 200) n++
+      return n
+    })
+
+  const before = await opaque()
+  await selectAnEdge(page)
+  await page.waitForTimeout(500)
+  const after = await opaque()
+
+  // The unselected edge stops being drawn at full strength.
+  expect(after).toBeLessThan(before)
 })

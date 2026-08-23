@@ -10,7 +10,7 @@ export function Checkbox({ className, checked, ...props }: ComponentProps<typeof
       checked={checked}
       className={cn(
         'peer size-4 shrink-0 rounded-[5px] border border-line-strong bg-surface',
-        'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
+        'transition-colors',
         'data-[state=checked]:border-accent data-[state=checked]:bg-accent',
         'data-[state=indeterminate]:border-accent data-[state=indeterminate]:bg-accent',
         className,

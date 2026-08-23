@@ -97,8 +97,7 @@ export function WorkloadList({ graph, onSelect }: Props) {
                     onClick={() => onSelect(node)}
                     className={cn(
                       'flex w-full items-center gap-2.5 border-b border-line px-4 py-2.5 text-left',
-                      'outline-none focus-visible:ring-2 focus-visible:ring-accent/70 -outline-offset-2',
-                      bad ? 'bg-danger/5' : 'hover:bg-elevated',
+                                  bad ? 'bg-danger/5' : 'hover:bg-elevated',
                     )}
                   >
                     <span

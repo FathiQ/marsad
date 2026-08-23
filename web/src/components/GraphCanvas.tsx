@@ -24,6 +24,13 @@ export interface GraphControls {
   snapshot: () => MinimapSnapshot | null
   /** Move the camera to a point in graph space. */
   panTo: (x: number, y: number) => void
+  /** Graph space to screen space, for chrome that has to sit on a node. */
+  toViewport: (p: { x: number; y: number }) => { x: number; y: number }
+  /** The card's rectangle on screen, so chrome can outline it rather than land
+   * in the middle of its label. */
+  rectFor: (id: string) => { x: number; y: number; w: number; h: number } | null
+  /** Where every node currently is, in graph space. */
+  positions: () => Map<string, { x: number; y: number }>
 }
 
 export interface MinimapSnapshot {
@@ -178,6 +185,15 @@ export function GraphCanvas({
         panTo: (x, y) => {
           userMoved.current = true
           renderer.getCamera().animate({ x, y }, { duration: 260 })
+        },
+        toViewport: (p) => renderer.graphToViewport(p),
+        rectFor: (id) => over.rectFor(id),
+        positions: () => {
+          const out = new Map<string, { x: number; y: number }>()
+          graph.current.forEachNode((id, attrs) =>
+            out.set(id, { x: attrs.x as number, y: attrs.y as number }),
+          )
+          return out
         },
       }
     }

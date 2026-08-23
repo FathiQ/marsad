@@ -28,8 +28,9 @@ type Entry = {
   swatch: React.ReactNode
 }
 
-/** A short line in the colour and dash pattern the graph actually draws. */
-function Line({ colour, dashed }: { colour: string; dashed?: boolean }) {
+/** A short line in the colour *and* dash pattern the graph actually draws, so
+ * the key works for a reader who cannot separate the hues, and on paper. */
+function Line({ colour, dash }: { colour: string; dash?: string }) {
   return (
     <svg width="18" height="8" viewBox="0 0 18 8" aria-hidden="true" className="shrink-0">
       <line
@@ -39,8 +40,8 @@ function Line({ colour, dashed }: { colour: string; dashed?: boolean }) {
         y2="4"
         stroke={colour}
         strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeDasharray={dashed ? '4 3' : undefined}
+        strokeLinecap={dash ? 'butt' : 'round'}
+        strokeDasharray={dash}
       />
     </svg>
   )
@@ -59,19 +60,14 @@ const ENTRIES: Entry[] = [
   {
     label: 'depends on DNS',
     hint: 'Marsad does not resolve DNS, so whether a domain rule covers an address cannot be decided from configuration alone.',
-    swatch: <Line colour="var(--approx)" dashed />,
+    swatch: <Line colour="var(--approx)" dash="7 4" />,
   },
   {
     label: 'allowed by default',
     hint: 'Permitted only because no policy isolates the workload. Stated on the card rather than drawn as a line — every unprotected workload would otherwise draw two edges to one point and bury the rules somebody wrote.',
     // A card edge, not a line: this is stated on the card. No text inside the
     // swatch — it would become part of the entry's accessible name.
-    swatch: (
-      <span
-        className="size-3.5 shrink-0 rounded-[3px] border border-dashed border-neutral-edge"
-        aria-hidden="true"
-      />
-    ),
+    swatch: <Line colour="var(--neutral-edge)" dash="1.5 3.5" />,
   },
   {
     label: 'unprotected',

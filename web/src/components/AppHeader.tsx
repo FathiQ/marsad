@@ -62,7 +62,6 @@ function PostureChip({
         disabled={clear}
         className={cn(
           'flex items-baseline gap-1.5 rounded-lg border px-2.5 py-1 transition-colors',
-          'outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
           clear
             ? 'cursor-default border-line bg-surface'
             : active

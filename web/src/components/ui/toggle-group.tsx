@@ -19,8 +19,8 @@ export function ToggleGroupItem({ className, ...props }: ComponentProps<typeof T
     <TG.Item
       className={cn(
         'inline-flex h-7 items-center justify-center gap-1.5 rounded-[7px] px-2.5',
-        'text-[12.5px] font-medium text-muted transition-colors outline-none',
-        'hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/70',
+        'text-[12.5px] font-medium text-muted transition-colors',
+        'hover:text-fg',
         'data-[state=on]:bg-accent data-[state=on]:text-accent-fg data-[state=on]:shadow-sm',
         '[&_svg]:size-3.5',
         className,
