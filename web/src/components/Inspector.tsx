@@ -521,8 +521,12 @@ export function Inspector({ node, onClose, onSimulate }: Props) {
           exit={{ x: 24, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 420, damping: 38 }}
           className={cn(
-            'absolute inset-y-0 right-0 z-20 flex w-[min(34rem,64vw)] flex-col',
-            'border-l border-line bg-surface shadow-2xl',
+            'absolute z-20 flex flex-col border-line bg-surface shadow-2xl',
+            // A 64vw drawer on a 380px screen leaves 130px of graph behind it,
+            // which is neither a panel nor a graph. Below the breakpoint it is
+            // a full-height sheet instead.
+            'top-0 right-0 bottom-0 left-0 border-t',
+            'sm:left-auto sm:w-[min(34rem,64vw)] sm:border-t-0 sm:border-l',
           )}
         >
           <header className="flex items-start gap-3 border-b border-line px-4 py-3.5">

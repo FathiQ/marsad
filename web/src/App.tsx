@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ShieldOff, Telescope, TriangleAlert } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ShieldOff, Telescope, TriangleAlert } from "lucide-react";
 
-import { Button } from './components/ui/button'
+import { Button } from "./components/ui/button";
 
 import {
   NotReadyError,
@@ -20,20 +20,23 @@ import {
   type StreamStatus,
   type SyncStep,
   type Fault,
-} from './api'
-import { AppHeader } from './components/AppHeader'
-import { CanvasBar } from './components/CanvasBar'
-import { ClusterFault } from './components/ClusterFault'
-import { CommandPalette } from './components/CommandPalette'
-import { EdgePopover } from './components/EdgePopover'
-import { FilterRail } from './components/FilterRail'
-import { GraphCanvas, type GraphControls } from './components/GraphCanvas'
-import { Inspector } from './components/Inspector'
-import { Minimap } from './components/Minimap'
-import { Splash } from './components/Splash'
-import { SimulatePanel, type Prefill } from './components/SimulatePanel'
-import { TooltipProvider } from './components/ui/tooltip'
-import { buildNamespacePalette } from './graph/style'
+} from "./api";
+import { AppHeader } from "./components/AppHeader";
+import { CanvasBar } from "./components/CanvasBar";
+import { ClusterFault } from "./components/ClusterFault";
+import { CommandPalette } from "./components/CommandPalette";
+import { EdgePopover } from "./components/EdgePopover";
+import { FilterRail } from "./components/FilterRail";
+import { GraphCanvas, type GraphControls } from "./components/GraphCanvas";
+import { Inspector } from "./components/Inspector";
+import { Minimap } from "./components/Minimap";
+import { Splash } from "./components/Splash";
+import { SimulatePanel, type Prefill } from "./components/SimulatePanel";
+import { TooltipProvider } from "./components/ui/tooltip";
+import { cn } from "./lib/cn";
+import { buildNamespacePalette } from "./graph/style";
+import { CRAMPED, NARROW, useMediaQuery } from "./lib/useMediaQuery";
+import { WorkloadList } from "./components/WorkloadList";
 import {
   applyFilters,
   defaultFilters,
@@ -43,16 +46,17 @@ import {
   presentWorkloadKinds,
   workloadCounts,
   type Filters,
-} from './lib/filters'
+} from "./lib/filters";
 
-type Theme = 'dark' | 'light'
+type Theme = "dark" | "light";
 
-const STORED_THEME = 'marsad.theme'
-const prefersLight = () => window.matchMedia('(prefers-color-scheme: light)').matches
+const STORED_THEME = "marsad.theme";
+const prefersLight = () =>
+  window.matchMedia("(prefers-color-scheme: light)").matches;
 
 /** What the OS asked for, used until the viewer says otherwise. */
 function systemTheme(): Theme {
-  return prefersLight() ? 'light' : 'dark'
+  return prefersLight() ? "light" : "dark";
 }
 
 /**
@@ -64,7 +68,7 @@ function systemTheme(): Theme {
  * removes the race rather than working around it.
  */
 function applyTheme(theme: Theme) {
-  document.documentElement.dataset.theme = theme
+  document.documentElement.dataset.theme = theme;
 }
 
 /**
@@ -75,12 +79,12 @@ function applyTheme(theme: Theme) {
  * Marsad recorded an answer they never gave.
  */
 function persistTheme(theme: Theme) {
-  localStorage.setItem(STORED_THEME, theme)
+  localStorage.setItem(STORED_THEME, theme);
 }
 
-const stored = localStorage.getItem(STORED_THEME) as Theme | null
-const initialTheme: Theme = stored ?? systemTheme()
-applyTheme(initialTheme)
+const stored = localStorage.getItem(STORED_THEME) as Theme | null;
+const initialTheme: Theme = stored ?? systemTheme();
+applyTheme(initialTheme);
 
 function Overlay({
   icon: Icon,
@@ -88,63 +92,71 @@ function Overlay({
   children,
   spin,
 }: {
-  icon: React.ComponentType<{ className?: string }>
-  title: string
-  children?: React.ReactNode
-  spin?: boolean
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  children?: React.ReactNode;
+  spin?: boolean;
 }) {
   return (
     <div className="absolute inset-0 z-10 grid place-items-center bg-canvas px-6 text-center">
       <div className="max-w-md space-y-2">
-        <Icon className={`mx-auto size-7 text-faint ${spin ? 'animate-spin' : ''}`} />
+        <Icon
+          className={`mx-auto size-7 text-faint ${spin ? "animate-spin" : ""}`}
+        />
         <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
         <div className="text-[13px] leading-relaxed text-muted">{children}</div>
       </div>
     </div>
-  )
+  );
 }
 
 export default function App() {
-  const [meta, setMeta] = useState<Meta | null>(null)
-  const [namespaces, setNamespaces] = useState<NamespaceSummary[]>([])
-  const [graph, setGraph] = useState<Graph | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [syncing, setSyncing] = useState(true)
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [namespaces, setNamespaces] = useState<NamespaceSummary[]>([]);
+  const [graph, setGraph] = useState<Graph | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(true);
   const [status, setStatus] = useState<StreamStatus>({
-    state: 'reconnecting',
+    state: "reconnecting",
     updatedAt: null,
     retryAt: null,
     attempt: 0,
-  })
-  const stream = useRef<StreamHandle | null>(null)
+  });
+  const stream = useRef<StreamHandle | null>(null);
   /** Sync progress, polled only while the caches are still filling. */
-  const [progress, setProgress] = useState<SyncStep[]>([])
+  const [progress, setProgress] = useState<SyncStep[]>([]);
   /** Why the cluster cannot be read, if it cannot. */
-  const [fault, setFault] = useState<{ fault: Fault; clusterRole?: string } | null>(null)
+  const [fault, setFault] = useState<{
+    fault: Fault;
+    clusterRole?: string;
+  } | null>(null);
 
-  const [level, setLevel] = useState<Level>('namespace')
-  const [selectedNs, setSelectedNs] = useState<string[]>([])
-  const [includeDefault, setIncludeDefault] = useState(true)
-  const [filters, setFilters] = useState<Filters>(defaultFilters)
-  const [animateFlow, setAnimateFlow] = useState(true)
-  const [showGroups, setShowGroups] = useState(true)
+  const [level, setLevel] = useState<Level>("namespace");
+  const [selectedNs, setSelectedNs] = useState<string[]>([]);
+  const [includeDefault, setIncludeDefault] = useState(true);
+  const [filters, setFilters] = useState<Filters>(defaultFilters);
+  const [animateFlow, setAnimateFlow] = useState(true);
+  const [showGroups, setShowGroups] = useState(true);
 
-  const [theme, setTheme] = useState<Theme>(initialTheme)
-  const [pinnedTheme, setPinnedTheme] = useState(stored !== null)
-  const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null)
-  const [selectedEdge, setSelectedEdge] = useState<GraphEdge | null>(null)
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [pinnedTheme, setPinnedTheme] = useState(stored !== null);
+  const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
+  const [selectedEdge, setSelectedEdge] = useState<GraphEdge | null>(null);
   /** Where the pointer landed, so the popover is anchored to the click. */
-  const [edgeAt, setEdgeAt] = useState<{ x: number; y: number } | null>(null)
-  const [focusId, setFocusId] = useState<string | null>(null)
+  const [edgeAt, setEdgeAt] = useState<{ x: number; y: number } | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
   /** The node the *server* is reducing the graph around, distinct from focusId,
    * which only aims the camera. One changes what is drawn; the other changes
    * where you are looking at it from. */
-  const [focusNodeId, setFocusNodeId] = useState<string | null>(null)
+  const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   /** System namespaces the viewer has asked to see in full. */
-  const [expanded, setExpanded] = useState<string[]>([])
-  const [showEmpty, setShowEmpty] = useState(false)
-  const [paletteOpen, setPaletteOpen] = useState(false)
-  const [simulateOpen, setSimulateOpen] = useState(false)
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [showEmpty, setShowEmpty] = useState(false);
+
+  const narrow = useMediaQuery(NARROW);
+  const cramped = useMediaQuery(CRAMPED);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [simulateOpen, setSimulateOpen] = useState(false);
 
   const query = useMemo(
     () => ({
@@ -156,143 +168,152 @@ export default function App() {
       includeEmpty: showEmpty,
     }),
     [level, selectedNs, includeDefault, focusNodeId, expanded, showEmpty],
-  )
+  );
 
   const loadSummaries = useCallback(async () => {
     try {
-      const [m, ns] = await Promise.all([fetchMeta(), fetchNamespaces()])
-      setMeta(m)
-      setNamespaces(ns)
-      setSyncing(false)
-      setError(null)
+      const [m, ns] = await Promise.all([fetchMeta(), fetchNamespaces()]);
+      setMeta(m);
+      setNamespaces(ns);
+      setSyncing(false);
+      setError(null);
     } catch (e) {
       if (e instanceof NotReadyError) {
-        setSyncing(true)
-        return
+        setSyncing(true);
+        return;
       }
-      setError((e as Error).message)
+      setError((e as Error).message);
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
-    void loadSummaries()
+    void loadSummaries();
     // While the informers are still syncing there is nothing to show, so poll
     // until there is. This runs only during the first seconds after startup.
     const t = window.setInterval(() => {
-      if (syncing) void loadSummaries()
-    }, 2000)
-    return () => window.clearInterval(t)
-  }, [loadSummaries, syncing])
+      if (syncing) void loadSummaries();
+    }, 2000);
+    return () => window.clearInterval(t);
+  }, [loadSummaries, syncing]);
 
   // Initial graph over HTTP so the first paint does not wait on a websocket
   // handshake; live updates arrive on the socket afterwards.
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false;
     fetchGraph(query)
       .then((r) => !cancelled && setGraph(r.graph))
       .catch((e: Error) => {
-        if (cancelled || e instanceof NotReadyError) return
-        setError(e.message)
-      })
+        if (cancelled || e instanceof NotReadyError) return;
+        setError(e.message);
+      });
     return () => {
-      cancelled = true
-    }
-  }, [query])
+      cancelled = true;
+    };
+  }, [query]);
 
   useEffect(() => {
     const handle = openStream(
       query,
       (msg) => {
         if (msg.graph) {
-          setGraph(msg.graph)
-          setSyncing(false)
+          setGraph(msg.graph);
+          setSyncing(false);
         }
-        void loadSummaries()
+        void loadSummaries();
       },
       setStatus,
-    )
-    stream.current = handle
+    );
+    stream.current = handle;
     return () => {
-      handle.close()
-      if (stream.current === handle) stream.current = null
-    }
-  }, [query, loadSummaries])
+      handle.close();
+      if (stream.current === handle) stream.current = null;
+    };
+  }, [query, loadSummaries]);
 
   // Polled only while there is nothing to draw. /api/health is the one endpoint
   // that answers during cache sync, and once it stops mattering the polling
   // stops with it.
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false;
     const tick = () =>
       void fetchHealth()
         .then((h) => {
-          if (cancelled) return
-          setProgress(h.progress ?? [])
-          setFault(h.fault ? { fault: h.fault, clusterRole: h.clusterRole } : null)
+          if (cancelled) return;
+          setProgress(h.progress ?? []);
+          setFault(
+            h.fault ? { fault: h.fault, clusterRole: h.clusterRole } : null,
+          );
         })
-        .catch(() => {})
-    tick()
+        .catch(() => {});
+    tick();
     // Fast while there is nothing to show, slow once there is: the commonest
     // permission failure is found by a watch well after startup, so this cannot
     // stop entirely — but it does not need to run every second forever.
-    const t = window.setInterval(tick, syncing ? 900 : 15_000)
+    const t = window.setInterval(tick, syncing ? 900 : 15_000);
     return () => {
-      cancelled = true
-      window.clearInterval(t)
-    }
-  }, [syncing])
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, [syncing]);
 
   // Follow the OS until the viewer picks a side. Someone who has never touched
   // the toggle should see the machine turn light at sunrise, not stay dark
   // because Marsad recorded a preference on their behalf.
   useEffect(() => {
-    if (pinnedTheme) return
-    const query = window.matchMedia('(prefers-color-scheme: light)')
+    if (pinnedTheme) return;
+    const query = window.matchMedia("(prefers-color-scheme: light)");
     const onChange = () => {
-      const next = systemTheme()
-      applyTheme(next)
-      setTheme(next)
-    }
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [pinnedTheme])
+      const next = systemTheme();
+      applyTheme(next);
+      setTheme(next);
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, [pinnedTheme]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing =
-        e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)
+        e.target instanceof HTMLElement &&
+        ["INPUT", "TEXTAREA"].includes(e.target.tagName);
 
-      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
-        e.preventDefault()
-        setPaletteOpen(true)
+      if (
+        (e.key === "k" && (e.metaKey || e.ctrlKey)) ||
+        (e.key === "/" && !typing)
+      ) {
+        e.preventDefault();
+        setPaletteOpen(true);
       }
-      if (e.key === 's' && !typing && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault()
-        setSimulateOpen(true)
+      if (e.key === "s" && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setSimulateOpen(true);
       }
       // F reduces the graph to what surrounds the selection. On a cluster with
       // 200 workloads the whole picture is not a picture, and this is the way
       // back to one.
-      if (e.key === 'f' && !typing && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault()
-        setFocusNodeId((cur) => (cur ? null : (selectedNode?.id ?? null)))
+      if (e.key === "f" && !typing && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setFocusNodeId((cur) => (cur ? null : (selectedNode?.id ?? null)));
       }
-      if (e.key === 'Escape' && !typing) {
-        setSelectedNode(null)
-        setSelectedEdge(null)
-        setEdgeAt(null)
+      if (e.key === "Escape" && !typing) {
+        setSelectedNode(null);
+        setSelectedEdge(null);
+        setEdgeAt(null);
       }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [selectedNode])
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedNode]);
 
   const palette = useMemo(
     () => buildNamespacePalette(namespaces.map((ns) => ns.name)),
     [namespaces],
-  )
+  );
 
-  const filtered = useMemo(() => (graph ? applyFilters(graph, filters) : null), [graph, filters])
+  const filtered = useMemo(
+    () => (graph ? applyFilters(graph, filters) : null),
+    [graph, filters],
+  );
 
   /**
    * Everything that means "show me something else", and nothing that means "the
@@ -307,75 +328,98 @@ export default function App() {
       [
         level,
         includeDefault,
-        selectedNs.join(','),
+        selectedNs.join(","),
         filters.onlyUnprotected,
         filters.onlyExposed,
-        focusNodeId ?? '',
-        expanded.join(','),
+        focusNodeId ?? "",
+        expanded.join(","),
         showEmpty,
         filters.hideIsolatedNodes,
         filters.hideDNS,
-        [...filters.workloadKinds].sort().join(','),
-        [...filters.edgeKinds].sort().join(','),
-      ].join('|'),
-    [level, includeDefault, selectedNs, filters, focusNodeId, expanded, showEmpty],
-  )
-  const hidden = graph && filtered ? hiddenCount(graph, filtered) : 0
-  const workloadKinds = useMemo(() => presentWorkloadKinds(graph), [graph])
-  const edgeCounts = useMemo(() => edgeKindCounts(graph, includeDefault), [graph, includeDefault])
-  const counts = useMemo(() => workloadCounts(graph, filtered), [graph, filtered])
-  const hiding = isHiding(graph, filtered, includeDefault)
-  const graphControls = useRef<GraphControls | null>(null)
+        [...filters.workloadKinds].sort().join(","),
+        [...filters.edgeKinds].sort().join(","),
+      ].join("|"),
+    [
+      level,
+      includeDefault,
+      selectedNs,
+      filters,
+      focusNodeId,
+      expanded,
+      showEmpty,
+    ],
+  );
+  const hidden = graph && filtered ? hiddenCount(graph, filtered) : 0;
+  const workloadKinds = useMemo(() => presentWorkloadKinds(graph), [graph]);
+  const edgeCounts = useMemo(
+    () => edgeKindCounts(graph, includeDefault),
+    [graph, includeDefault],
+  );
+  const counts = useMemo(
+    () => workloadCounts(graph, filtered),
+    [graph, filtered],
+  );
+  const hiding = isHiding(graph, filtered, includeDefault);
+  const graphControls = useRef<GraphControls | null>(null);
 
   const toggleOnlyUnprotected = useCallback(() => {
-    setFilters((f) => ({ ...f, onlyUnprotected: !f.onlyUnprotected }))
-  }, [])
+    setFilters((f) => ({ ...f, onlyUnprotected: !f.onlyUnprotected }));
+  }, []);
 
   const nodesById = useMemo(
     () => new Map((filtered?.nodes ?? []).map((n) => [n.id, n])),
     [filtered],
-  )
+  );
 
   const toggleNamespace = useCallback((name: string) => {
-    setSelectedNs((cur) => (cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]))
-  }, [])
+    setSelectedNs((cur) =>
+      cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name],
+    );
+  }, []);
 
   const focusNode = useCallback((node: GraphNode) => {
-    setFocusId(node.id)
-    setSelectedNode(node)
-    setSelectedEdge(null)
-  }, [])
+    setFocusId(node.id);
+    setSelectedNode(node);
+    setSelectedEdge(null);
+  }, []);
 
   // Whatever is selected has already framed the question, so the panel opens
   // with it filled in. An edge frames it completely: both ends and a port.
   const prefill = useMemo<Prefill | undefined>(() => {
     const endpointFor = (n: GraphNode | undefined) => {
-      if (!n) return undefined
-      if (n.kind === 'workload') {
+      if (!n) return undefined;
+      if (n.kind === "workload") {
         return {
           text: `${n.namespace}/${n.label}`,
-          workload: { namespace: n.namespace ?? '', name: n.label, kind: n.workloadKind },
-        }
+          workload: {
+            namespace: n.namespace ?? "",
+            name: n.label,
+            kind: n.workloadKind,
+          },
+        };
       }
-      return n.kind === 'domain' ? { text: n.label } : undefined
-    }
+      return n.kind === "domain" ? { text: n.label } : undefined;
+    };
 
     if (selectedEdge) {
-      const port = selectedEdge.ports?.[0]?.match(/^(\d+)/)?.[1]
+      const port = selectedEdge.ports?.[0]?.match(/^(\d+)/)?.[1];
       return {
         from: endpointFor(nodesById.get(selectedEdge.source)),
         to: endpointFor(nodesById.get(selectedEdge.target)),
         port: port ? Number(port) : undefined,
-      }
+      };
     }
-    if (selectedNode) return { from: endpointFor(selectedNode) }
-    return undefined
-  }, [selectedEdge, selectedNode, nodesById])
+    if (selectedNode) return { from: endpointFor(selectedNode) };
+    return undefined;
+  }, [selectedEdge, selectedNode, nodesById]);
 
-  const totalUnprotected = namespaces.reduce((sum, ns) => sum + ns.unprotected, 0)
-  const empty = !syncing && !error && filtered && filtered.nodes.length === 0
+  const totalUnprotected = namespaces.reduce(
+    (sum, ns) => sum + ns.unprotected,
+    0,
+  );
+  const empty = !syncing && !error && filtered && filtered.nodes.length === 0;
   // The one empty screen that is a finding rather than a void.
-  const noPolicies = meta?.counts.policies === 0
+  const noPolicies = meta?.counts.policies === 0;
   /** Collapsed system namespaces currently on screen, for the expand-all strip. */
   const systemNamespaces = useMemo(
     () =>
@@ -383,7 +427,7 @@ export default function App() {
         .filter((n) => n.system && n.namespace)
         .map((n) => n.namespace as string),
     [graph],
-  )
+  );
 
   // Held over the whole shell rather than over the canvas, so it continues the
   // boot screen instead of framing a half-drawn dashboard behind it.
@@ -394,13 +438,11 @@ export default function App() {
           <ClusterFault fault={fault.fault} clusterRole={fault.clusterRole} />
         </div>
       </TooltipProvider>
-    )
+    );
   }
 
   if (syncing && !graph && !error) {
-    return (
-      <Splash progress={progress} />
-    )
+    return <Splash progress={progress} />;
   }
 
   return (
@@ -415,51 +457,77 @@ export default function App() {
           onToggleUnprotected={toggleOnlyUnprotected}
           theme={theme}
           onToggleTheme={() => {
-            const next = theme === 'dark' ? 'light' : 'dark'
-            applyTheme(next)
-            persistTheme(next)
-            setPinnedTheme(true)
-            setTheme(next)
+            const next = theme === "dark" ? "light" : "dark";
+            applyTheme(next);
+            persistTheme(next);
+            setPinnedTheme(true);
+            setTheme(next);
           }}
           onOpenSearch={() => setPaletteOpen(true)}
         />
 
         <div className="flex min-h-0 flex-1">
-          <FilterRail
-            namespaces={namespaces}
-            selectedNamespaces={selectedNs}
-            onToggleNamespace={toggleNamespace}
-            onClearNamespaces={() => setSelectedNs([])}
-            level={level}
-            onLevel={setLevel}
-            includeDefault={includeDefault}
-            onIncludeDefault={setIncludeDefault}
-            animateFlow={animateFlow}
-            onAnimateFlow={setAnimateFlow}
-            showGroups={showGroups}
-            onShowGroups={setShowGroups}
-            filters={filters}
-            onFilters={setFilters}
-            workloadKinds={workloadKinds}
-            palette={palette}
-            edgeCounts={edgeCounts}
-            shown={counts.shown}
-            total={counts.total}
-            hiding={hiding}
-            onReset={() => {
-              setFilters(defaultFilters())
-              setIncludeDefault(true)
-            }}
-          />
+          {/* No rail at phone width. Its job is namespace navigation, and the
+              list is already grouped by namespace with the counts in its
+              headings — so beside a list it is 56px spent saying something the
+              list is saying better. */}
+          {!narrow && (
+            <FilterRail
+              compact={cramped}
+              namespaces={namespaces}
+              selectedNamespaces={selectedNs}
+              onToggleNamespace={toggleNamespace}
+              onClearNamespaces={() => setSelectedNs([])}
+              level={level}
+              onLevel={setLevel}
+              includeDefault={includeDefault}
+              onIncludeDefault={setIncludeDefault}
+              animateFlow={animateFlow}
+              onAnimateFlow={setAnimateFlow}
+              showGroups={showGroups}
+              onShowGroups={setShowGroups}
+              filters={filters}
+              onFilters={setFilters}
+              workloadKinds={workloadKinds}
+              palette={palette}
+              edgeCounts={edgeCounts}
+              shown={counts.shown}
+              total={counts.total}
+              hiding={hiding}
+              onReset={() => {
+                setFilters(defaultFilters());
+                setIncludeDefault(true);
+              }}
+            />
+          )}
 
           {/* A column, so the bar along the bottom is part of the layout rather
               than floating over the picture it is describing. */}
-          <main className="flex min-w-0 flex-1 flex-col bg-canvas">
-            <div className="relative min-h-0 flex-1 overflow-hidden">
+          <main className="relative flex min-w-0 flex-1 flex-col bg-canvas">
+            {narrow && filtered && (
+              /* Replaced, not narrowed. Everything a list can carry is here —
+                 namespace, posture, what it accepts — ordered worst first,
+                 because a list is read from the top and the reason anyone
+                 opened this is at that end. */
+              <WorkloadList
+                graph={filtered}
+                onSelect={(n) => {
+                  setSelectedNode(n);
+                  setSelectedEdge(null);
+                }}
+              />
+            )}
+
+            <div
+              className={cn(
+                "relative min-h-0 flex-1 overflow-hidden",
+                narrow && "hidden",
+              )}
+            >
               <div className="canvas-texture pointer-events-none absolute inset-0 opacity-50" />
               <div className="canvas-vignette pointer-events-none absolute inset-0" />
 
-              {filtered && (
+              {!narrow && filtered && (
                 <GraphCanvas
                   data={filtered}
                   palette={palette}
@@ -477,37 +545,41 @@ export default function App() {
                     // opening a panel to say it is collapsed.
                     if (n.system && n.namespace) {
                       setExpanded((cur) =>
-                        cur.includes(n.namespace!) ? cur : [...cur, n.namespace!],
-                      )
-                      return
+                        cur.includes(n.namespace!)
+                          ? cur
+                          : [...cur, n.namespace!],
+                      );
+                      return;
                     }
-                    setSelectedNode(n)
-                    setSelectedEdge(null)
+                    setSelectedNode(n);
+                    setSelectedEdge(null);
                   }}
                   onSelectEdge={(e, at) => {
-                    setSelectedEdge(e)
-                    setEdgeAt(at)
-                    setSelectedNode(null)
+                    setSelectedEdge(e);
+                    setEdgeAt(at);
+                    setSelectedNode(null);
                   }}
                   onClearSelection={() => {
-                    setSelectedNode(null)
-                    setSelectedEdge(null)
-                    setEdgeAt(null)
+                    setSelectedNode(null);
+                    setSelectedEdge(null);
+                    setEdgeAt(null);
                   }}
                 />
               )}
 
               {graph?.truncated && (
                 <div className="glass rim pointer-events-none absolute top-3.5 left-1/2 z-10 -translate-x-1/2 rounded-full border border-warn/40 px-3.5 py-1.5 text-[12px] text-muted">
-                  Some peers matched more workloads than can be drawn and were collapsed to their
-                  namespace.
+                  Some peers matched more workloads than can be drawn and were
+                  collapsed to their namespace.
                 </div>
               )}
 
               {error && (
                 <Overlay icon={TriangleAlert} title="Could not reach the API">
                   <p>{error}</p>
-                  <p className="mt-2 text-faint">Marsad is read-only, so this is safe to retry.</p>
+                  <p className="mt-2 text-faint">
+                    Marsad is read-only, so this is safe to retry.
+                  </p>
                 </Overlay>
               )}
 
@@ -517,17 +589,25 @@ export default function App() {
               {graph?.focus && (
                 <div className="glass rim absolute top-3.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-accent/40 px-3.5 py-1.5 text-[12px]">
                   <span className="text-text-body">
-                    Focused on{' '}
+                    Focused on{" "}
                     <span className="font-medium text-fg">
-                      {nodesById.get(graph.focus.node)?.label ?? graph.focus.node}
+                      {nodesById.get(graph.focus.node)?.label ??
+                        graph.focus.node}
                     </span>
                     <span className="px-1.5 opacity-50">·</span>
                     <span className="num">{graph.focus.hops}</span> hops
                     <span className="px-1.5 opacity-50">·</span>
-                    <span className="num">{graph.focus.namespaces}</span> of{' '}
-                    <span className="num">{graph.focus.totalNamespaces}</span> namespaces drawn
+                    <span className="num">
+                      {graph.focus.namespaces}
+                    </span> of{" "}
+                    <span className="num">{graph.focus.totalNamespaces}</span>{" "}
+                    namespaces drawn
                   </span>
-                  <Button size="sm" variant="outline" onClick={() => setFocusNodeId(null)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setFocusNodeId(null)}
+                  >
                     Clear focus
                   </Button>
                 </div>
@@ -539,17 +619,28 @@ export default function App() {
               {graph?.oversize && (
                 <Overlay icon={Telescope} title="Too much to draw at once">
                   <p>
-                    This view has <span className="num">{graph.oversize.nodes}</span> nodes. Past
-                    about <span className="num">{graph.oversize.limit}</span> a node-link diagram
-                    stops being readable, so Marsad has not drawn one — the picture would be the
-                    problem, not the answer.
+                    This view has{" "}
+                    <span className="num">{graph.oversize.nodes}</span> nodes.
+                    Past about{" "}
+                    <span className="num">{graph.oversize.limit}</span> a
+                    node-link diagram stops being readable, so Marsad has not
+                    drawn one — the picture would be the problem, not the
+                    answer.
                   </p>
                   <div className="mt-3.5 flex justify-center gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setPaletteOpen(true)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setPaletteOpen(true)}
+                    >
                       Search for a workload
                     </Button>
-                    {level === 'workload' && (
-                      <Button size="sm" variant="ghost" onClick={() => setLevel('namespace')}>
+                    {level === "workload" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setLevel("namespace")}
+                      >
                         Show namespaces instead
                       </Button>
                     )}
@@ -560,27 +651,36 @@ export default function App() {
               {/* A stale graph looks exactly like a live one, so when the stream
                   is not live the canvas says so rather than leaving the header
                   badge to carry it alone. */}
-              {status.state !== 'live' && graph && (
+              {status.state !== "live" && graph && (
                 <div className="glass rim absolute top-3.5 left-1/2 z-20 flex max-w-[46rem] -translate-x-1/2 items-start gap-2.5 rounded-xl border border-danger/40 px-3.5 py-2.5">
-                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
+                  <TriangleAlert
+                    className="mt-0.5 size-4 shrink-0 text-danger"
+                    aria-hidden="true"
+                  />
                   <div className="min-w-0">
                     <p className="text-[12.5px] text-text-body">
-                      Live updates stopped.{' '}
+                      Live updates stopped.{" "}
                       {status.updatedAt ? (
                         <>
-                          What you see is the snapshot taken at{' '}
-                          <span className="num">{status.updatedAt.toLocaleTimeString()}</span>, so it
-                          may no longer match the cluster.
+                          What you see is the snapshot taken at{" "}
+                          <span className="num">
+                            {status.updatedAt.toLocaleTimeString()}
+                          </span>
+                          , so it may no longer match the cluster.
                         </>
                       ) : (
-                        'Nothing has arrived over the stream yet, so this may already be out of date.'
+                        "Nothing has arrived over the stream yet, so this may already be out of date."
                       )}
                     </p>
                     <div className="mt-1.5 flex gap-1.5">
-                      <Button size="sm" variant="outline" onClick={() => stream.current?.reconnect()}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => stream.current?.reconnect()}
+                      >
                         Reconnect
                       </Button>
-                      {status.state === 'reconnecting' && (
+                      {status.state === "reconnecting" && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -600,18 +700,19 @@ export default function App() {
               {empty && noPolicies && (
                 <Overlay icon={ShieldOff} title="No network policies at all">
                   <p>
-                    Every workload can reach every other workload, and anything outside the cluster.
-                    There is nothing for Marsad to draw — which is itself the finding.
+                    Every workload can reach every other workload, and anything
+                    outside the cluster. There is nothing for Marsad to draw —
+                    which is itself the finding.
                   </p>
                   <div className="mt-3.5 flex justify-center">
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        setFilters(defaultFilters())
-                        setIncludeDefault(true)
-                        setSelectedNs([])
-                        setLevel('workload')
+                        setFilters(defaultFilters());
+                        setIncludeDefault(true);
+                        setSelectedNs([]);
+                        setLevel("workload");
                       }}
                     >
                       Show all {meta?.counts.workloads ?? 0} workloads
@@ -623,7 +724,11 @@ export default function App() {
               {empty && !noPolicies && (
                 <Overlay
                   icon={hidden > 0 ? ShieldOff : Telescope}
-                  title={hidden > 0 ? 'No workload matches these filters' : 'Nothing to draw'}
+                  title={
+                    hidden > 0
+                      ? "No workload matches these filters"
+                      : "Nothing to draw"
+                  }
                 >
                   {hidden > 0 ? (
                     <>
@@ -633,14 +738,18 @@ export default function App() {
                           size="sm"
                           variant="outline"
                           onClick={() => {
-                            setFilters(defaultFilters())
-                            setIncludeDefault(true)
+                            setFilters(defaultFilters());
+                            setIncludeDefault(true);
                           }}
                         >
                           Clear filters
                         </Button>
                         {selectedNs.length > 0 && (
-                          <Button size="sm" variant="ghost" onClick={() => setSelectedNs([])}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setSelectedNs([])}
+                          >
                             Clear namespace selection
                           </Button>
                         )}
@@ -650,7 +759,11 @@ export default function App() {
                     <>
                       <p>No workloads in the selected namespaces.</p>
                       <div className="mt-3.5 flex justify-center">
-                        <Button size="sm" variant="outline" onClick={() => setSelectedNs([])}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setSelectedNs([])}
+                        >
                           Clear namespace selection
                         </Button>
                       </div>
@@ -663,13 +776,9 @@ export default function App() {
 
               {/* Only when there is enough graph for "where am I" to be a
                   question worth answering. */}
-              {filtered && filtered.nodes.length > 12 && <Minimap controls={graphControls} />}
-
-              <Inspector
-                node={selectedNode}
-                onClose={() => setSelectedNode(null)}
-                onSimulate={() => setSimulateOpen(true)}
-              />
+              {filtered && filtered.nodes.length > 12 && (
+                <Minimap controls={graphControls} />
+              )}
 
               {selectedEdge && edgeAt && (
                 <EdgePopover
@@ -678,13 +787,13 @@ export default function App() {
                   source={nodesById.get(selectedEdge.source)}
                   target={nodesById.get(selectedEdge.target)}
                   onClose={() => {
-                    setSelectedEdge(null)
-                    setEdgeAt(null)
+                    setSelectedEdge(null);
+                    setEdgeAt(null);
                   }}
                   onOpenNode={(n) => {
-                    setSelectedEdge(null)
-                    setEdgeAt(null)
-                    setSelectedNode(n)
+                    setSelectedEdge(null);
+                    setEdgeAt(null);
+                    setSelectedNode(n);
                   }}
                 />
               )}
@@ -698,8 +807,8 @@ export default function App() {
                 <span>
                   <span className="num">{graph.emptyNamespaces.length}</span>
                   {graph.emptyNamespaces.length === 1
-                    ? ' namespace has no workloads and is not drawn'
-                    : ' namespaces have no workloads and are not drawn'}
+                    ? " namespace has no workloads and is not drawn"
+                    : " namespaces have no workloads and are not drawn"}
                 </span>
                 {graph.emptyNamespaces.slice(0, 6).map((ns) => (
                   <code
@@ -712,7 +821,11 @@ export default function App() {
                 {graph.emptyNamespaces.length > 6 && (
                   <span>and {graph.emptyNamespaces.length - 6} more</span>
                 )}
-                <Button size="sm" variant="ghost" onClick={() => setShowEmpty(true)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowEmpty(true)}
+                >
                   Show them
                 </Button>
               </div>
@@ -726,8 +839,8 @@ export default function App() {
                 <span>
                   <span className="num">{systemNamespaces.length}</span>
                   {systemNamespaces.length === 1
-                    ? ' system namespace collapsed'
-                    : ' system namespaces collapsed'}
+                    ? " system namespace collapsed"
+                    : " system namespaces collapsed"}
                 </span>
                 {systemNamespaces.slice(0, 5).map((ns) => (
                   <code
@@ -740,7 +853,11 @@ export default function App() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setExpanded((cur) => [...new Set([...cur, ...systemNamespaces])])}
+                  onClick={() =>
+                    setExpanded((cur) => [
+                      ...new Set([...cur, ...systemNamespaces]),
+                    ])
+                  }
                 >
                   Expand all
                 </Button>
@@ -750,19 +867,34 @@ export default function App() {
             {expanded.length > 0 && (
               <div className="flex shrink-0 items-center gap-2 border-t border-line bg-panel px-3 py-1.5 text-[11px] text-text-dim">
                 <span>
-                  Expanded <span className="font-mono">{expanded.join(', ')}</span>
+                  Expanded{" "}
+                  <span className="font-mono">{expanded.join(", ")}</span>
                 </span>
-                <Button size="sm" variant="ghost" onClick={() => setExpanded([])}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setExpanded([])}
+                >
                   Collapse again
                 </Button>
               </div>
             )}
 
-            <CanvasBar
-              onZoomIn={() => graphControls.current?.zoomIn()}
-              onZoomOut={() => graphControls.current?.zoomOut()}
-              onFit={() => graphControls.current?.fit()}
+            {/* Outside the canvas container, which is hidden at narrow widths —
+                the panel has to open over the list too. */}
+            <Inspector
+              node={selectedNode}
+              onClose={() => setSelectedNode(null)}
+              onSimulate={() => setSimulateOpen(true)}
             />
+
+            {!narrow && (
+              <CanvasBar
+                onZoomIn={() => graphControls.current?.zoomIn()}
+                onZoomOut={() => graphControls.current?.zoomOut()}
+                onFit={() => graphControls.current?.fit()}
+              />
+            )}
           </main>
         </div>
 
@@ -784,12 +916,12 @@ export default function App() {
             // Selecting it is what frames the simulation: prefill is derived
             // from the selection, so the two cannot disagree about which
             // workload the question is about.
-            setSelectedNode(node)
-            setSelectedEdge(null)
-            setSimulateOpen(true)
+            setSelectedNode(node);
+            setSelectedEdge(null);
+            setSimulateOpen(true);
           }}
         />
       </div>
     </TooltipProvider>
-  )
+  );
 }

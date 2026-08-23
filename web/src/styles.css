@@ -81,6 +81,13 @@
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-card: 0.75rem;
+
+  /* Two breakpoints of Marsad's own, named for what changes rather than for a
+     device. At `cramped` the rail becomes an icon strip; at `narrow` the graph
+     is replaced by a list, because a node-link diagram at that width is not a
+     small diagram but an unreadable one. */
+  --breakpoint-cramped: 1100px;
+  --breakpoint-narrow: 700px;
 }
 
 /*

@@ -24,8 +24,12 @@ export function CommandDialog({
         <Dialog.Content
           aria-label={label}
           className={cn(
-            'fixed top-[18%] left-1/2 z-50 w-[min(38rem,92vw)] -translate-x-1/2',
-            'overflow-hidden rounded-xl border border-line bg-elevated shadow-2xl outline-none',
+            'fixed z-50 overflow-hidden border-line bg-elevated shadow-2xl outline-none',
+            // Full-screen on a phone: a palette is a keyboard surface, and
+            // one floating in the middle of a small screen with a virtual
+            // keyboard under it has nowhere left to show results.
+            'top-0 right-0 bottom-0 left-0 w-full rounded-none border-0',
+            'sm:top-[18%] sm:right-auto sm:bottom-auto sm:left-1/2 sm:w-[min(38rem,92vw)] sm:-translate-x-1/2 sm:rounded-xl sm:border',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
           )}
         >

@@ -13,6 +13,10 @@ import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 import { Tooltip } from './ui/tooltip'
 
 interface Props {
+  /** Below ~1100px the rail is an icon strip: a column of namespace initials
+   * with their counts, which is the one thing it carries that survives being
+   * 56px wide. */
+  compact?: boolean
   namespaces: NamespaceSummary[]
   selectedNamespaces: string[]
   onToggleNamespace: (name: string) => void
@@ -125,6 +129,7 @@ function partition(namespaces: NamespaceSummary[]) {
 }
 
 export function FilterRail({
+  compact,
   namespaces,
   selectedNamespaces,
   onToggleNamespace,
@@ -209,6 +214,53 @@ export function FilterRail({
           </span>
         )}
       </button>
+    )
+  }
+
+  if (compact) {
+    // Deliberately not a miniature of the full rail. At this width the only
+    // thing worth keeping is where the findings are, so it keeps that and drops
+    // everything else rather than shrinking all of it into illegibility.
+    return (
+      <aside
+        aria-label="Namespaces"
+        className="flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-line bg-surface py-2"
+      >
+        {populated.map((ns) => {
+          const on = selectedNamespaces.includes(ns.name)
+          return (
+            <Tooltip
+              key={ns.name}
+              side="right"
+              content={`${ns.name} — ${ns.unprotected} of ${ns.workloads} unprotected`}
+            >
+              <button
+                onClick={() => onToggleNamespace(ns.name)}
+                aria-pressed={on}
+                aria-label={`${ns.name}, ${ns.unprotected} of ${ns.workloads} unprotected`}
+                className={cn(
+                  'flex size-10 shrink-0 flex-col items-center justify-center rounded-lg transition-colors',
+                  'outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
+                  on ? 'bg-accent/15' : 'hover:bg-elevated',
+                )}
+              >
+                <span
+                  className="size-2 rounded-[3px]"
+                  style={{ background: oklch(0.7, 0.15, hueFor(palette, ns.name)) }}
+                />
+                <span
+                  className={cn(
+                    'num mt-1 text-[10px]',
+                    ns.unprotected > 0 ? 'font-semibold text-danger' : 'text-text-dim',
+                  )}
+                >
+                  {ns.unprotected > 0 ? ns.unprotected : ns.workloads}
+                </span>
+              </button>
+            </Tooltip>
+          )
+        })}
+      </aside>
     )
   }
 
